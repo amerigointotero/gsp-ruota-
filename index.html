@@ -385,8 +385,15 @@
 
     const remainingMs = cooldownMs - elapsed;
     lockUI();
-    animateToAngle(state.angle, () => setResult(state.result));
+    setAngleStatic(state.angle);
+    setResult(state.result);
     startCountdown(remainingMs, cooldownMs);
+  }
+
+  // Posiziona la ruota sull'angolo salvato SENZA animare (usato al reload, non è una nuova giocata)
+  function setAngleStatic(angleDeg) {
+    currentRotation = degToRad(360 - angleDeg) % (Math.PI * 2);
+    drawWheel();
   }
 
   // ---- click gira ----
