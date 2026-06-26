@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ruota della Fortuna — Ghost Soldiers Potenza</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, Arial;
+    --accent: #ffb020;
+    --win: #34d399;
+    --lose: #f87171;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(circle at 20% 15%, rgba(255,176,32,.10), transparent 45%),
+                radial-gradient(circle at 85% 80%, rgba(80,120,255,.10), transparent 45%),
+                #0b0c10;
+    color: #f1f1f1;
+  }
+
+  .wrap { max-width: 820px; margin: 0 auto; padding: 36px 16px 50px; text-align: center; }
+
+  .topbar { display: grid; gap: 6px; justify-items: center; margin-bottom: 6px; }
+  h1 {
+    margin: 0;
+    font-size: 32px;
+    font-weight: 900;
+    letter-spacing: .3px;
+    background: linear-gradient(135deg, #ffffff 30%, var(--accent));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .meta { font-size: 12px; opacity: .6; }
+
+  .sub { margin: 12px 0 22px; opacity: .8; font-size: 15px; }
+
+  .wheel-card {
+    position: relative;
+    width: 520px;
+    max-width: 94vw;
+    margin: 16px auto 18px;
+    border-radius: 32px;
+    padding: 18px;
+    background: linear-gradient(160deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+    border: 1px solid rgba(255,255,255,.08);
+    box-shadow: 0 20px 50px rgba(0,0,0,.5), inset 0 0 40px rgba(255,176,32,.04);
+    overflow: hidden;
+    transition: filter .3s ease;
+  }
+
+  canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 26px;
+    background: rgba(255,255,255,.02);
+  }
+
+  .pointer {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    width: 0; height: 0;
+    transform: translateX(-50%);
+    border-left: 14px solid transparent;
+    border-right: 14px solid transparent;
+    border-top: 22px solid var(--accent);
+    filter: drop-shadow(0 6px 10px rgba(0,0,0,.65));
+    z-index: 5;
+  }
+
+  .actions { display: flex; gap: 10px; justify-content: center; margin: 18px 0 6px; align-items: center; flex-wrap: wrap; }
+
+  button {
+    border: 0;
+    border-radius: 16px;
+    padding: 14px 30px;
+    font-weight: 800;
+    font-size: 16px;
+    cursor: pointer;
+    background: linear-gradient(135deg, #ffd56b, var(--accent));
+    color: #1a1200;
+    min-width: 160px;
+    box-shadow: 0 8px 22px rgba(255,176,32,.35);
+    transition: transform .15s ease, box-shadow .15s ease, opacity .2s ease;
+  }
+  button:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(255,176,32,.45); }
+  button:active:not(:disabled) { transform: translateY(0); }
+  button:disabled {
+    opacity: .3;
+    cursor: not-allowed;
+    box-shadow: none;
+    background: rgba(255,255,255,.12);
+    color: rgba(255,255,255,.5);
+  }
+
+  .status { min-height: 22px; opacity: .8; margin-top: 14px; font-size: 14px; }
+
+  .result {
+    font-size: 26px;
+    font-weight: 900;
+    margin-top: 6px;
+    letter-spacing: .2px;
+    min-height: 36px;
+    transition: transform .25s ease, opacity .25s ease;
+  }
+  .result.win { color: var(--win); text-shadow: 0 0 18px rgba(52,211,153,.5); }
+  .result.lose { color: var(--lose); text-shadow: 0 0 18px rgba(248,113,113,.4); }
+  .result.pop { animation: pop .4s ease; }
+  @keyframes pop { 0% { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
+
+  .foot { margin-top: 20px; font-size: 12px; opacity: .55; }
+
+  /* ---- Overlay cooldown con indicatore visivo ---- */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgba(5,6,9,.62);
+    backdrop-filter: blur(8px);
+    z-index: 4;
+  }
+  .overlay-box {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    border-radius: 22px;
+    padding: 22px 26px;
+    background: rgba(255,255,255,.07);
+    border: 1px solid rgba(255,255,255,.1);
+    box-shadow: 0 14px 30px rgba(0,0,0,.4);
+    min-width: 230px;
+  }
+
+  .ring-wrap { position: relative; width: 130px; height: 130px; }
+  .ring-wrap svg { transform: rotate(-90deg); }
+  .ring-bg { fill: none; stroke: rgba(255,255,255,.10); stroke-width: 8; }
+  .ring-fg {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s linear;
+    filter: drop-shadow(0 0 6px rgba(255,176,32,.6));
+  }
+  .ring-center {
+    position: absolute; inset: 0;
+    display: grid; place-items: center;
+    font-weight: 900; font-size: 17px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .overlay-title { font-weight: 800; letter-spacing: .3px; font-size: 13px; opacity: .75; text-transform: uppercase; }
+  .overlay-sub { font-size: 12px; opacity: .55; }
+
+  .hidden { display: none !important; }
+  .locked canvas { opacity: .45; transform: scale(.99); filter: saturate(.6); }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <h1>Ruota della Fortuna</h1>
+      <div class="meta">Ghost Soldiers Potenza · Cooldown: <span id="cooldownLabel"></span>h</div>
+    </div>
+
+    <p class="sub">Premi “Gira”. Una giocata ogni 24 ore per dispositivo.</p>
+
+    <div id="wheelCard" class="wheel-card">
+      <canvas id="wheel" width="520" height="520"></canvas>
+      <div class="pointer"></div>
+      <div id="overlay" class="overlay hidden">
+        <div class="overlay-box">
+          <div class="overlay-title">Prossima giocata</div>
+          <div class="ring-wrap">
+            <svg width="130" height="130" viewBox="0 0 130 130">
+              <circle class="ring-bg" cx="65" cy="65" r="56"></circle>
+              <circle id="ringFg" class="ring-fg" cx="65" cy="65" r="56"></circle>
+            </svg>
+            <div class="ring-center" id="countdown">--:--:--</div>
+          </div>
+          <div class="overlay-sub" id="overlaySub">attendi il tuo turno</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="spinBtn">Gira</button>
+    </div>
+
+    <div id="status" class="status"></div>
+    <div id="result" class="result"></div>
+
+    <p class="foot">Regola: 1 giocata ogni <span id="cooldownLabel2"></span> ore per dispositivo (verifica locale).</p>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+  /***** CONFIG — modifica solo questo blocco *****/
+  const CONFIG = {
+    WIN_PROBABILITY: 0.10,        // 0.10 = 10% di probabilità di vincita
+    COOLDOWN_HOURS: 24,           // ore tra una giocata e la successiva
+
+    SUPABASE_URL: "https://tincebekeeggnuzdsbjb.supabase.co",
+    SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRpbmNlYmVrZWVnZ251emRzYmpiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA2Njk1MTcsImV4cCI6MjA5NjI0NTUxN30.g6dVvo6lW4RYyYEpLOcxiIsowhqb_rVS9KX4YeQst9E",
+    SUPABASE_TABLE: "wheel_plays"
+  };
+  /***** FINE CONFIG *****/
+
+  let supabaseClient = null;
+  try {
+    if (CONFIG.SUPABASE_URL.startsWith("http") && window.supabase) {
+      supabaseClient = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+    }
+  } catch (e) {
+    console.warn("Supabase non inizializzato (la ruota funziona comunque, il log salta):", e);
+  }
+
+  document.getElementById("cooldownLabel").textContent = CONFIG.COOLDOWN_HOURS;
+  document.getElementById("cooldownLabel2").textContent = CONFIG.COOLDOWN_HOURS;
+
+  // ---- deviceId (persistente nel browser) ----
+  const DEVICE_KEY = "rf_device_id_v1";
+  const STATE_KEY = "rf_state_v1"; // { ts, result, angle }
+  const deviceId = getOrCreateDeviceId();
+
+  function getOrCreateDeviceId() {
+    let id = localStorage.getItem(DEVICE_KEY);
+    if (!id) {
+      id = crypto.randomUUID ? crypto.randomUUID() : ("id_" + Math.random().toString(16).slice(2) + Date.now());
+      localStorage.setItem(DEVICE_KEY, id);
+    }
+    return id;
+  }
+
+  // ---- DOM ----
+  const canvas = document.getElementById("wheel");
+  const ctx = canvas.getContext("2d");
+  const spinBtn = document.getElementById("spinBtn");
+  const statusEl = document.getElementById("status");
+  const resultEl = document.getElementById("result");
+  const wheelCard = document.getElementById("wheelCard");
+  const overlay = document.getElementById("overlay");
+  const countdownEl = document.getElementById("countdown");
+  const overlaySub = document.getElementById("overlaySub");
+  const ringFg = document.getElementById("ringFg");
+
+  const RING_R = 56;
+  const RING_CIRC = 2 * Math.PI * RING_R;
+  ringFg.style.strokeDasharray = RING_CIRC.toFixed(2);
+
+  const segments = ["FORTUNA","SFIDA","AZIONE","FOCUS","DISCIPLINA","COSTANZA","ENERGIA","RISULTATO"];
+
+  let currentRotation = 0;
+  let isSpinning = false;
+  let countdownTimer = null;
+
+  drawWheel();
+  lockUI();
+  setStatus("Verifico disponibilità...");
+  checkCooldownOnLoad();
+
+  function drawWheel() {
+    const w = canvas.width, h = canvas.height;
+    const cx = w/2, cy = h/2;
+    const r = Math.min(cx, cy) - 12;
+    ctx.clearRect(0, 0, w, h);
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI*2);
+    ctx.fillStyle = "rgba(255,255,255,0.06)";
+    ctx.fill();
+
+    const segAngle = (Math.PI*2) / segments.length;
+
+    for (let i=0; i<segments.length; i++) {
+      const start = currentRotation + i*segAngle;
+      const end = start + segAngle;
+
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, r, start, end);
+      ctx.closePath();
+      ctx.fillStyle = (i % 2 === 0) ? "rgba(255,176,32,0.13)" : "rgba(255,255,255,0.05)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.08)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(start + segAngle/2);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "rgba(255,255,255,0.9)";
+      ctx.font = "800 15px Inter, system-ui";
+      ctx.fillText(segments[i], r - 16, 6);
+      ctx.restore();
+    }
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 54, 0, Math.PI*2);
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(255,176,32,0.5)";
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,0.95)";
+    ctx.font = "900 14px Inter, system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText("GIRA", cx, cy + 6);
+  }
+
+  function setStatus(msg) { statusEl.textContent = msg || ""; }
+
+  function setResult(msg) {
+    resultEl.textContent = msg || "";
+    resultEl.classList.remove("win", "lose", "pop");
+    if (!msg) return;
+    resultEl.classList.add(msg.includes("vinto") ? "win" : "lose");
+    requestAnimationFrame(() => resultEl.classList.add("pop"));
+  }
+
+  function lockUI() {
+    spinBtn.disabled = true;
+    spinBtn.classList.add("hidden");
+    wheelCard.classList.add("locked");
+    overlay.classList.remove("hidden");
+  }
+
+  function unlockUI(message) {
+    spinBtn.disabled = false;
+    spinBtn.classList.remove("hidden");
+    wheelCard.classList.remove("locked");
+    overlay.classList.add("hidden");
+    countdownEl.textContent = "--:--:--";
+    setStatus(message || "");
+    if (countdownTimer) clearTimeout(countdownTimer);
+    countdownTimer = null;
+  }
+
+  function formatRemaining_(ms) {
+    const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(totalSeconds / 3600);
+    const m = Math.floor((totalSeconds % 3600) / 60);
+    const s = totalSeconds % 60;
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${pad(h)}:${pad(m)}:${pad(s)}`;
+  }
+
+  // ---- stato locale (sostituisce il check server) ----
+  function readState() {
+    try {
+      const raw = localStorage.getItem(STATE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+
+  function writeState(state) {
+    localStorage.setItem(STATE_KEY, JSON.stringify(state));
+  }
+
+  function checkCooldownOnLoad() {
+    const state = readState();
+    const cooldownMs = CONFIG.COOLDOWN_HOURS * 60 * 60 * 1000;
+
+    if (!state) {
+      unlockUI("Puoi giocare.");
+      return;
+    }
+
+    const elapsed = Date.now() - state.ts;
+    if (elapsed >= cooldownMs) {
+      unlockUI("Puoi giocare.");
+      return;
+    }
+
+    const remainingMs = cooldownMs - elapsed;
+    lockUI();
+    animateToAngle(state.angle, () => setResult(state.result));
+    startCountdown(remainingMs, cooldownMs);
+  }
+
+  // ---- click gira ----
+  spinBtn.addEventListener("click", () => {
+    if (isSpinning || spinBtn.disabled) return;
+
+    const state = readState();
+    const cooldownMs = CONFIG.COOLDOWN_HOURS * 60 * 60 * 1000;
+    if (state && (Date.now() - state.ts) < cooldownMs) {
+      lockUI();
+      startCountdown(cooldownMs - (Date.now() - state.ts), cooldownMs);
+      return;
+    }
+
+    isSpinning = true;
+    spinBtn.disabled = true;
+    setStatus("Giro la ruota...");
+    setResult("");
+
+    const isWin = Math.random() < CONFIG.WIN_PROBABILITY;
+    const result = isWin ? "Hai vinto!" : "Hai perso!";
+    const angle = Math.floor(Math.random() * 360);
+    const now = Date.now();
+
+    writeState({ ts: now, result, angle });
+    logPlay(result, angle); // fire-and-forget
+
+    animateToAngle(angle, () => {
+      setResult(result);
+      setStatus("Fatto.");
+      isSpinning = false;
+      lockUI();
+      startCountdown(cooldownMs, cooldownMs);
+    });
+  });
+
+  // ---- log su Supabase (non blocca l'esito mostrato all'utente) ----
+  async function logPlay(result, angle) {
+    if (!supabaseClient) return;
+    try {
+      await supabaseClient.from(CONFIG.SUPABASE_TABLE).insert({
+        device_id: deviceId,
+        result: result,
+        angle: angle,
+        user_agent: navigator.userAgent
+      });
+    } catch (e) {
+      console.warn("Log non salvato:", e);
+    }
+  }
+
+  // ---- countdown con indicatore ad anello ----
+  function startCountdown(ms, totalMs) {
+    let remaining = ms;
+    const total = totalMs || ms;
+
+    function tick() {
+      if (remaining <= 0) {
+        unlockUI("Puoi giocare ora.");
+        return;
+      }
+
+      const txt = formatRemaining_(remaining);
+      countdownEl.textContent = txt;
+      setStatus("");
+
+      const fraction = Math.max(0, Math.min(1, remaining / total));
+      ringFg.style.strokeDashoffset = (RING_CIRC * fraction).toFixed(2);
+
+      const hoursLeft = remaining / (60*60*1000);
+      overlaySub.textContent = hoursLeft >= 1
+        ? "ancora " + Math.ceil(hoursLeft) + " ore circa"
+        : "ci siamo quasi";
+
+      remaining -= 1000;
+      countdownTimer = setTimeout(tick, 1000);
+    }
+
+    tick();
+  }
+
+  function animateToAngle(angleDeg, onDone) {
+    const extraSpins = 6;
+    const target = (extraSpins * Math.PI * 2) + degToRad(360 - angleDeg);
+    const start = currentRotation % (Math.PI*2);
+    const end = start + target;
+    const duration = 2200;
+    const t0 = performance.now();
+    function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+    function frame(now) {
+      const t = Math.min(1, (now - t0)/duration);
+      const eased = easeOutCubic(t);
+      currentRotation = start + (end - start) * eased;
+      drawWheel();
+      if (t < 1) requestAnimationFrame(frame);
+      else onDone && onDone();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function degToRad(d) { return d * Math.PI / 180; }
+  </script>
+</body>
+</html>
